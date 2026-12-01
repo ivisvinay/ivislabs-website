@@ -47,6 +47,73 @@ function pendingRows(interns) {
     });
 }
 
+/* ---- LeadFlow CRM format (same shape as a LeadFlow backup: { exportedAt, version, count, leads }) ---- */
+
+// ISO-8601 week, e.g. "2026-W46".
+function isoWeek(iso) {
+  const d = new Date(iso.slice(0, 10) + "T00:00:00Z");
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+// Stable 24-hex id (ObjectId-like: registration time + intern id), so re-exports don't duplicate leads.
+function leadId(i) {
+  const ts = Math.floor(new Date(i.created_at).getTime() / 1000).toString(16).padStart(8, "0").slice(-8);
+  return `${ts}1715${Number(i.id).toString(16).padStart(12, "0")}`.slice(0, 24);
+}
+
+// Mobile number as LeadFlow stores most of them: 10 digits, no country code or spaces.
+function leadPhone(p) {
+  const d = String(p || "").replace(/\D/g, "");
+  return d.length > 10 && d.startsWith("91") ? d.slice(-10) : d;
+}
+
+function toLead(i) {
+  const created = i.created_at || new Date().toISOString();
+  const day = created.slice(0, 10);
+  const notes = [
+    "Intern portal registration (pending approval).",
+    i.domain && `Programme: ${i.domain}`,
+    `Duration: ${i.duration_label}`,
+    i.preferred_start && `Preferred start: ${fmtDate(i.preferred_start)}`,
+    i.graduation_year && `Graduation year: ${i.graduation_year}`,
+    i.university && `University: ${i.university}`,
+    [i.city, i.state].filter(Boolean).length && `City: ${[i.city, i.state].filter(Boolean).join(", ")}`,
+    i.whatsapp && `WhatsApp: ${i.whatsapp}`,
+    i.skills && `Skills: ${i.skills}`,
+    i.referral && `Heard via: ${i.referral}`,
+    `Emergency contact: ${i.emergency_name || ""} ${i.emergency_phone || ""}`.trim(),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return {
+    _id: leadId(i),
+    pipeline: "academy",
+    name: i.full_name,
+    phone: leadPhone(i.phone),
+    email: i.email,
+    courseInterest: "Internships",
+    courseInterests: ["Internships"],
+    courseMode: "",
+    status: "New",
+    enquiryDate: `${day}T00:00:00.000Z`,
+    notes,
+    followUps: [],
+    visits: [],
+    enrolled: false,
+    week: isoWeek(day),
+    tags: [],
+    college: i.college || "",
+    studyCourse: [i.degree, specLabel(i)].filter(Boolean).join(" - "),
+    studyYear: i.year_of_study || "",
+    createdAt: created,
+    updatedAt: i.updated_at || created,
+  };
+}
+
 function saveBlob(blob, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -58,12 +125,14 @@ function saveBlob(blob, filename) {
 }
 
 async function exportPending(interns, format) {
-  const rows = pendingRows(interns);
   const name = `ivislabs-pending-interns-${todayIST()}`;
   if (format === "json") {
-    saveBlob(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }), `${name}.json`);
+    const leads = interns.filter((i) => i.status === "pending").map(toLead);
+    const file = { exportedAt: new Date().toISOString(), version: 1, count: leads.length, leads };
+    saveBlob(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), `${name}.json`);
     return;
   }
+  const rows = pendingRows(interns);
   const XLSX = await import("xlsx");
   const sheet = XLSX.utils.json_to_sheet(
     rows.map((r) => Object.fromEntries(EXPORT_COLS.map(([k, label]) => [label, r[k]]))),
@@ -269,7 +338,7 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
                   ⬇ Excel (.xlsx)
                 </Button>
                 <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!counts.pending} onClick={() => exportPending(interns, "json")}>
-                  ⬇ JSON
+                  ⬇ JSON (LeadFlow)
                 </Button>
               </div>
             )}
