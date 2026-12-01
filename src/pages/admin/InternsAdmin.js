@@ -173,6 +173,8 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState(() => new Set()); // pending interns ticked for bulk approval
+  const [bulkNotice, setBulkNotice] = useState(null);
 
   const call = useCallback(
     async (path, opts = {}) => {
@@ -257,6 +259,22 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
   );
   const selected = (interns || []).find((i) => i.id === selectedId);
 
+  // Drop ticks for interns that are no longer pending (approved elsewhere, list reloaded…).
+  useEffect(() => {
+    setPicked((s) => {
+      const still = new Set([...s].filter((id) => (interns || []).some((i) => i.id === id && i.status === "pending")));
+      return still.size === s.size ? s : still;
+    });
+  }, [interns]);
+  const togglePick = (id) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  const shownPending = shown.filter((i) => i.status === "pending");
+  const allShownPicked = shownPending.length > 0 && shownPending.every((i) => picked.has(i.id));
+
   const onUpdated = (row) => {
     setInterns((list) => list.map((i) => (i.id === row.id ? { ...i, ...row } : i)));
     call("/api/admin/batches").then((b) => setBatches(b.batches)).catch(() => {});
@@ -329,6 +347,30 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
               <input className={`${inputCls} sm:w-56 sm:ml-auto`} placeholder="Search name, email, college…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             {error && <Alert>{error}</Alert>}
+            {bulkNotice && (
+              <Alert kind={bulkNotice.failed.length ? "warning" : "success"}>
+                {bulkNotice.ok > 0 && `Approved ${bulkNotice.ok} into ${bulkNotice.batch}; they can sign in now. `}
+                {bulkNotice.failed.length > 0 && `${bulkNotice.failed.length} not approved (still selected): ${bulkNotice.failed.map((f) => `${f.name}: ${f.error}`).join("; ")}`}{" "}
+                <button className="underline" onClick={() => setBulkNotice(null)}>
+                  dismiss
+                </button>
+              </Alert>
+            )}
+            {picked.size > 0 && (
+              <BulkApprove
+                interns={(interns || []).filter((i) => picked.has(i.id))}
+                batches={batches}
+                today={today}
+                call={call}
+                onBatchCreated={(b) => setBatches((l) => [b, ...l])}
+                onClear={() => setPicked(new Set())}
+                onStart={() => setBulkNotice(null)}
+                onDone={async (r) => {
+                  setBulkNotice(r);
+                  await load();
+                }}
+              />
+            )}
             {interns && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-slate-500">
@@ -345,10 +387,34 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 divide-y divide-slate-100">
               {!interns && <div className="p-5 text-sm text-slate-500">Loading…</div>}
               {interns && !shown.length && <div className="p-5 text-sm text-slate-500">No interns here.</div>}
+              {shownPending.length > 0 && (
+                <label className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-t-2xl text-xs font-medium text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4"
+                    checked={allShownPicked}
+                    onChange={() =>
+                      setPicked((s) => {
+                        const n = new Set(s);
+                        for (const i of shownPending) allShownPicked ? n.delete(i.id) : n.add(i.id);
+                        return n;
+                      })
+                    }
+                  />
+                  Select all {shownPending.length} pending{q ? " matching the search" : ""}
+                  {picked.size > 0 && <span className="ml-auto text-blue-700">{picked.size} selected</span>}
+                </label>
+              )}
               {shown.map((i) => {
                 const expected = i.status === "approved" ? expectedReportDays(i.start_date, i.end_date, today).length : 0;
                 return (
-                  <button key={i.id} onClick={() => setSelectedId(i.id)} className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center gap-3">
+                  <div key={i.id} className={`flex items-stretch ${picked.has(i.id) ? "bg-blue-50/60" : ""}`}>
+                  {i.status === "pending" && (
+                    <label className="flex items-center pl-4 pr-1 cursor-pointer" title="Select for bulk approval">
+                      <input type="checkbox" className="w-4 h-4" checked={picked.has(i.id)} onChange={() => togglePick(i.id)} aria-label={`Select ${i.full_name}`} />
+                    </label>
+                  )}
+                  <button onClick={() => setSelectedId(i.id)} className={`flex-1 min-w-0 text-left ${i.status === "pending" ? "pl-2" : "pl-4"} pr-4 py-3 hover:bg-slate-50 flex items-center gap-3`}>
                     <Avatar id={i.id} name={i.full_name} hasPhoto={i.has_photo} photoPath={`/api/admin/interns/${i.id}/photo`} token={token} version={i.photo_updated_at} size={40} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -373,6 +439,7 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
                       </div>
                     )}
                   </button>
+                  </div>
                 );
               })}
             </div>
@@ -382,6 +449,97 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
       </div>
     );
   }
+}
+
+/** Approve several pending interns into one batch at once (uses the single-approve endpoint per intern). */
+function BulkApprove({ interns, batches, today, call, onBatchCreated, onClear, onStart, onDone }) {
+  const [batchId, setBatchId] = useState(batches[0] ? String(batches[0].id) : "");
+  const [mode, setMode] = useState("common"); // "common" start date, or each intern's "preferred" start
+  const [start, setStart] = useState(today);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+
+  const quickBatch = async () => {
+    const name = window.prompt("New batch name");
+    if (!name) return;
+    try {
+      const r = await call("/api/admin/batches", { method: "POST", body: { name } });
+      onBatchCreated({ ...r.batch, intern_count: 0 });
+      setBatchId(String(r.batch.id));
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const approve = async () => {
+    const batch = batches.find((b) => String(b.id) === batchId);
+    if (!batch) return;
+    const n = interns.length;
+    const when = mode === "common" ? `starting ${fmtDate(start)}` : "on each intern's preferred start date";
+    if (!window.confirm(`Approve ${n} intern${n === 1 ? "" : "s"} into "${batch.name}" ${when}?`)) return;
+    setErr("");
+    onStart();
+    let ok = 0;
+    const failed = [];
+    for (let k = 0; k < n; k++) {
+      const i = interns[k];
+      setBusy(`Approving ${k + 1} of ${n}…`);
+      try {
+        await call(`/api/admin/interns/${i.id}/approve`, {
+          method: "POST",
+          body: { batch_id: Number(batchId), start_date: mode === "common" ? start : i.preferred_start || start },
+        });
+        ok += 1;
+      } catch (e) {
+        failed.push({ name: i.full_name, error: e.message });
+      }
+    }
+    setBusy("");
+    await onDone({ ok, failed, batch: batch.name });
+  };
+
+  return (
+    <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-semibold text-slate-900">
+          Bulk approve {interns.length} selected intern{interns.length === 1 ? "" : "s"}
+        </div>
+        <button className="text-xs text-slate-500 hover:underline" onClick={onClear} disabled={!!busy}>
+          Clear selection
+        </button>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label="Batch" required>
+          <div className="flex gap-2">
+            <Select value={batchId} onChange={setBatchId} options={batches.map((b) => ({ value: String(b.id), label: b.name }))} placeholder="Choose batch" />
+            <Button type="button" variant="light" className="px-3 shrink-0" onClick={quickBatch} title="New batch">
+              +
+            </Button>
+          </div>
+        </Field>
+        <Field label="Start date" required hint="End dates follow each intern's duration">
+          <div className="space-y-1.5">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="bulk-start" checked={mode === "common"} onChange={() => setMode("common")} />
+              Same date for all
+              <input type="date" className={`${inputCls} w-40 py-1`} value={start} onChange={(e) => setStart(e.target.value)} disabled={mode !== "common"} />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="bulk-start" checked={mode === "preferred"} onChange={() => setMode("preferred")} />
+              Each intern's preferred start date
+            </label>
+          </div>
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={approve} disabled={!!busy || !batchId || (mode === "common" && !start)}>
+          {busy || `✔ Approve ${interns.length}`}
+        </Button>
+        <span className="text-xs text-slate-500 truncate">{interns.map((i) => i.full_name).join(", ")}</span>
+      </div>
+      <Alert>{err}</Alert>
+    </div>
+  );
 }
 
 function BatchesCard({ batches, call, onCreated }) {
