@@ -29,6 +29,7 @@ import {
   htmlResponse,
 } from "./lib.js";
 import { handleInterns } from "./interns.js";
+import { handlePayroll } from "./payroll.js";
 
 export { ChatHub } from "./chatHub.js";
 
@@ -79,6 +80,10 @@ export default {
 
     try {
       // ---- Intern portal, chat and admin login ----
+      // ---- Payroll: employees & payslips (admin only) ----
+      const payroll = await handlePayroll(request, env, ctx, url, path);
+      if (payroll) return payroll;
+
       const portal = await handleInterns(request, env, ctx, url, path);
       if (portal) return portal;
 

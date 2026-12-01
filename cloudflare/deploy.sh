@@ -83,6 +83,7 @@ curl -sS --fail-with-body -X PUT "$API/workers/scripts/$SCRIPT_NAME" "${AUTH[@]}
   -F "lib.js=@$HERE/lib.js;type=application/javascript+module" \
   -F "interns.js=@$HERE/interns.js;type=application/javascript+module" \
   -F "chatHub.js=@$HERE/chatHub.js;type=application/javascript+module" \
+  -F "payroll.js=@$HERE/payroll.js;type=application/javascript+module" \
   -o "$OUT" || { cat "$OUT" >&2; exit 1; }
 echo "Deployed."
 

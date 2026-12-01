@@ -9,6 +9,72 @@ import AdminIdCards from "./AdminIdCards";
 import AdminMessages from "./AdminMessages";
 import { Alert, Avatar, Button, Card, Field, Select, StatusBadge, inputCls } from "../interns/ui";
 
+// Columns for the pending-registrations export (JSON keys / Excel headers).
+const EXPORT_COLS = [
+  ["full_name", "Full name"],
+  ["email", "Email"],
+  ["phone", "Contact number"],
+  ["whatsapp", "WhatsApp"],
+  ["dob", "Date of birth"],
+  ["gender", "Gender"],
+  ["college", "College"],
+  ["university", "University"],
+  ["degree", "Degree"],
+  ["specialization_full", "Specialization"],
+  ["year_of_study", "Year of study"],
+  ["graduation_year", "Graduation year"],
+  ["duration_label", "Duration"],
+  ["preferred_start", "Preferred start"],
+  ["domain", "Programme / area of interest"],
+  ["skills", "Skills"],
+  ["city", "City"],
+  ["state", "State"],
+  ["address", "Address"],
+  ["emergency_name", "Emergency contact"],
+  ["emergency_phone", "Emergency phone"],
+  ["linkedin", "LinkedIn"],
+  ["github", "GitHub / portfolio"],
+  ["referral", "Heard via"],
+  ["registered_at", "Registered on"],
+];
+
+function pendingRows(interns) {
+  return interns
+    .filter((i) => i.status === "pending")
+    .map((i) => {
+      const full = { ...i, specialization_full: specLabel(i), registered_at: i.created_at ? i.created_at.slice(0, 10) : "" };
+      return Object.fromEntries(EXPORT_COLS.map(([k]) => [k, full[k] == null ? "" : full[k]]));
+    });
+}
+
+function saveBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function exportPending(interns, format) {
+  const rows = pendingRows(interns);
+  const name = `ivislabs-pending-interns-${todayIST()}`;
+  if (format === "json") {
+    saveBlob(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }), `${name}.json`);
+    return;
+  }
+  const XLSX = await import("xlsx");
+  const sheet = XLSX.utils.json_to_sheet(
+    rows.map((r) => Object.fromEntries(EXPORT_COLS.map(([k, label]) => [label, r[k]]))),
+    { header: EXPORT_COLS.map(([, label]) => label) }
+  );
+  sheet["!cols"] = EXPORT_COLS.map(([k, label]) => ({ wch: Math.min(40, Math.max(label.length, ...rows.map((r) => String(r[k]).length)) + 2) }));
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Pending interns");
+  XLSX.writeFile(book, `${name}.xlsx`);
+}
+
 const FILTERS = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
@@ -194,6 +260,19 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
               <input className={`${inputCls} sm:w-56 sm:ml-auto`} placeholder="Search name, email, college…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             {error && <Alert>{error}</Alert>}
+            {interns && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-slate-500">
+                  Download {counts.pending || 0} pending registration{counts.pending === 1 ? "" : "s"}:
+                </span>
+                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!counts.pending} onClick={() => exportPending(interns, "xlsx").catch((e) => setError(e.message))}>
+                  ⬇ Excel (.xlsx)
+                </Button>
+                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!counts.pending} onClick={() => exportPending(interns, "json")}>
+                  ⬇ JSON
+                </Button>
+              </div>
+            )}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 divide-y divide-slate-100">
               {!interns && <div className="p-5 text-sm text-slate-500">Loading…</div>}
               {interns && !shown.length && <div className="p-5 text-sm text-slate-500">No interns here.</div>}

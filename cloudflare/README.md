@@ -100,6 +100,16 @@ Admin tabs under `/admin` → **Interns**:
   each copy lands in the recipient's own private chat and arrives live. Admin messages
   are stored with `sender_id = 0` and the admin's username in `sender_admin`.
 
+## Payroll (`/admin` → **Payroll**)
+
+Employees (code, designation, bank/PAN details, tax regime, monthly salary structure)
+and monthly payslips, admin-only (`cloudflare/payroll.js`, D1 tables `employees`,
+`payslips`). A payslip is computed in the browser (`src/utils/payroll.js`) and stored as
+a snapshot, so old payslips re-download exactly as issued. PDF layout:
+`src/utils/payslipPdf.js`. **Income-tax slabs live in `TAX_RULES` in
+`src/utils/payroll.js` — check them after every Union Budget.** Surcharge (>₹50 L) and
+declared investments/exemptions are not handled.
+
 Data: D1 tables `interns`, `batches`, `reports`, `conversations`, `conv_members`,
 `conv_reads`, `messages` (created automatically by the Worker).
 
