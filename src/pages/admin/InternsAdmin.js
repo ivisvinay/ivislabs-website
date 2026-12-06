@@ -172,6 +172,7 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
   const [filter, setFilter] = useState("pending");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
+  const [batchId, setBatchId] = useState(null); // batch page open
   const [error, setError] = useState("");
   const [picked, setPicked] = useState(() => new Set()); // pending interns ticked for bulk approval
   const [bulkNotice, setBulkNotice] = useState(null);
@@ -242,6 +243,7 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
   useEffect(() => {
     if (!navTick) return;
     setSelectedId(null);
+    setBatchId(null);
     setDraft(null);
     setChatWith(null);
   }, [navTick]);
@@ -318,9 +320,25 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
             setSelectedId(null);
             load();
           }}
+          backLabel={(batchId && (batches.find((b) => b.id === batchId) || {}).name) || "All interns"}
           onUpdated={onUpdated}
           onBatchCreated={(b) => setBatches((l) => [b, ...l])}
           onMessage={() => chatWithIntern(selected.id)}
+        />
+      );
+    }
+
+    const batch = batchId && batches.find((b) => b.id === batchId);
+    if (batch) {
+      return (
+        <BatchPage
+          batch={batch}
+          interns={(interns || []).filter((i) => i.batch_id === batch.id)}
+          today={today}
+          token={token}
+          onBack={() => setBatchId(null)}
+          onOpen={setSelectedId}
+          onMessage={messageInterns}
         />
       );
     }
@@ -405,46 +423,20 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
                   {picked.size > 0 && <span className="ml-auto text-blue-700">{picked.size} selected</span>}
                 </label>
               )}
-              {shown.map((i) => {
-                const expected = i.status === "approved" ? expectedReportDays(i.start_date, i.end_date, today).length : 0;
-                return (
-                  <div key={i.id} className={`flex items-stretch ${picked.has(i.id) ? "bg-blue-50/60" : ""}`}>
-                  {i.status === "pending" && (
-                    <label className="flex items-center pl-4 pr-1 cursor-pointer" title="Select for bulk approval">
-                      <input type="checkbox" className="w-4 h-4" checked={picked.has(i.id)} onChange={() => togglePick(i.id)} aria-label={`Select ${i.full_name}`} />
-                    </label>
-                  )}
-                  <button onClick={() => setSelectedId(i.id)} className={`flex-1 min-w-0 text-left ${i.status === "pending" ? "pl-2" : "pl-4"} pr-4 py-3 hover:bg-slate-50 flex items-center gap-3`}>
-                    <Avatar id={i.id} name={i.full_name} hasPhoto={i.has_photo} photoPath={`/api/admin/interns/${i.id}/photo`} token={token} version={i.photo_updated_at} size={40} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-slate-900 truncate">{i.full_name}</span>
-                        <StatusBadge status={i.status} />
-                      </div>
-                      <div className="text-xs text-slate-500 truncate">
-                        {i.degree} · {specLabel(i)} · {i.college}
-                      </div>
-                      <div className="text-xs text-slate-400 truncate">
-                        {i.status === "pending"
-                          ? `${i.duration_label} · wants to start ${fmtDate(i.preferred_start)} · registered ${fmtDate(i.created_at.slice(0, 10))}`
-                          : `${i.intern_code || ""} · ${i.batch_name || "no batch"} · ${fmtDate(i.start_date)} – ${fmtDate(i.end_date)}`}
-                      </div>
-                    </div>
-                    {i.status === "approved" && (
-                      <div className="text-right shrink-0">
-                        <div className={`text-sm font-semibold ${i.report_count < expected ? "text-red-600" : "text-green-700"}`}>
-                          {i.report_count}/{expected}
-                        </div>
-                        <div className="text-[10px] text-slate-400">reports</div>
-                      </div>
-                    )}
-                  </button>
-                  </div>
-                );
-              })}
+              {shown.map((i) => (
+                <InternRow key={i.id} i={i} today={today} token={token} picked={picked.has(i.id)} onPick={togglePick} onOpen={setSelectedId} />
+              ))}
             </div>
           </div>
-          <BatchesCard batches={batches} call={call} onCreated={(b) => setBatches((l) => [b, ...l])} />
+          <BatchesCard
+            batches={batches}
+            call={call}
+            onCreated={(b) => setBatches((l) => [b, ...l])}
+            onOpen={(id) => {
+              setBatchId(id);
+              window.scrollTo(0, 0);
+            }}
+          />
         </div>
       </div>
     );
@@ -542,7 +534,176 @@ function BulkApprove({ interns, batches, today, call, onBatchCreated, onClear, o
   );
 }
 
-function BatchesCard({ batches, call, onCreated }) {
+/** One intern in a list. Pending rows get a checkbox for bulk approval when onPick is given. */
+function InternRow({ i, today, token, picked, onPick, onOpen, hideBatch }) {
+  const expected = i.status === "approved" ? expectedReportDays(i.start_date, i.end_date, today).length : 0;
+  const tick = i.status === "pending" && onPick;
+  return (
+    <div className={`flex items-stretch ${picked ? "bg-blue-50/60" : ""}`}>
+      {tick && (
+        <label className="flex items-center pl-4 pr-1 cursor-pointer" title="Select for bulk approval">
+          <input type="checkbox" className="w-4 h-4" checked={!!picked} onChange={() => onPick(i.id)} aria-label={`Select ${i.full_name}`} />
+        </label>
+      )}
+      <button onClick={() => onOpen(i.id)} className={`flex-1 min-w-0 text-left ${tick ? "pl-2" : "pl-4"} pr-4 py-3 hover:bg-slate-50 flex items-center gap-3`}>
+        <Avatar id={i.id} name={i.full_name} hasPhoto={i.has_photo} photoPath={`/api/admin/interns/${i.id}/photo`} token={token} version={i.photo_updated_at} size={40} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-slate-900 truncate">{i.full_name}</span>
+            <StatusBadge status={i.status} />
+          </div>
+          <div className="text-xs text-slate-500 truncate">
+            {i.degree} · {specLabel(i)} · {i.college}
+          </div>
+          <div className="text-xs text-slate-400 truncate">
+            {i.status === "pending"
+              ? `${i.duration_label} · wants to start ${fmtDate(i.preferred_start)} · registered ${fmtDate(i.created_at.slice(0, 10))}`
+              : [i.intern_code, !hideBatch && (i.batch_name || "no batch"), `${fmtDate(i.start_date)} – ${fmtDate(i.end_date)}`].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+        {i.status === "approved" && (
+          <div className="text-right shrink-0">
+            <div className={`text-sm font-semibold ${i.report_count < expected ? "text-red-600" : "text-green-700"}`}>
+              {i.report_count}/{expected}
+            </div>
+            <div className="text-[10px] text-slate-400">reports</div>
+          </div>
+        )}
+      </button>
+    </div>
+  );
+}
+
+const BATCH_COLS = [
+  ["intern_code", "Intern ID"],
+  ["full_name", "Full name"],
+  ["status", "Status"],
+  ["email", "Email"],
+  ["phone", "Contact number"],
+  ["college", "College"],
+  ["degree", "Degree"],
+  ["specialization_full", "Specialization"],
+  ["domain", "Programme / area of interest"],
+  ["duration_label", "Duration"],
+  ["start", "Start date"],
+  ["end", "End date"],
+  ["reports", "Reports submitted"],
+  ["expected", "Reports due so far"],
+];
+
+async function exportBatch(batch, members, today) {
+  const XLSX = await import("xlsx");
+  const rows = members.map((i) => {
+    const r = {
+      ...i,
+      specialization_full: specLabel(i),
+      start: i.start_date || "",
+      end: i.end_date || "",
+      reports: i.report_count || 0,
+      expected: i.status === "approved" ? expectedReportDays(i.start_date, i.end_date, today).length : "",
+    };
+    return Object.fromEntries(BATCH_COLS.map(([k, h]) => [h, r[k] == null ? "" : r[k]]));
+  });
+  const ws = XLSX.utils.json_to_sheet(rows, { header: BATCH_COLS.map(([, h]) => h) });
+  ws["!cols"] = BATCH_COLS.map(([, h]) => ({ wch: Math.min(40, Math.max(h.length, ...rows.map((r) => String(r[h]).length)) + 2) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, batch.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Batch");
+  const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const safe = batch.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+  saveBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `ivislabs-batch-${safe}-${today}.xlsx`);
+}
+
+/** Everyone who has been placed in one batch. */
+function BatchPage({ batch, interns, today, token, onBack, onOpen, onMessage }) {
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [err, setErr] = useState("");
+  const isActive = (i) => i.status === "approved" && (!i.end_date || i.end_date >= today);
+  const isDone = (i) => i.status === "approved" && i.end_date && i.end_date < today;
+  const groups = [
+    ["all", "All", () => true],
+    ["active", "Active", isActive],
+    ["completed", "Completed", isDone],
+    ["suspended", "Suspended", (i) => i.status === "suspended"],
+    ["behind", "Behind on reports", (i) => i.status === "approved" && i.report_count < expectedReportDays(i.start_date, i.end_date, today).length],
+  ];
+  const count = (fn) => interns.filter(fn).length;
+  const q = search.trim().toLowerCase();
+  const fn = (groups.find((g) => g[0] === filter) || groups[0])[2];
+  const shown = interns
+    .filter((i) => fn(i) && (!q || [i.full_name, i.email, i.college, i.phone, i.intern_code].some((v) => v && String(v).toLowerCase().includes(q))))
+    .sort((a, b) => String(a.intern_code || "").localeCompare(String(b.intern_code || ""), undefined, { numeric: true }) || a.full_name.localeCompare(b.full_name));
+  const approvedIds = interns.filter((i) => i.status === "approved").map((i) => i.id);
+  const starts = interns.map((i) => i.start_date).filter(Boolean).sort();
+  const ends = interns.map((i) => i.end_date).filter(Boolean).sort();
+
+  return (
+    <div className="space-y-4 min-w-0">
+      <button onClick={onBack} className="text-sm text-blue-700 hover:underline">
+        ← All interns
+      </button>
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Batch</div>
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">{batch.name}</h2>
+            <div className="text-sm text-slate-500 mt-1">
+              {interns.length} member{interns.length === 1 ? "" : "s"}
+              {starts.length ? ` · ${fmtDate(starts[0])} – ${fmtDate(ends[ends.length - 1])}` : ""}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!approvedIds.length} onClick={() => onMessage(approvedIds)}>
+              ✉ Message batch
+            </Button>
+            <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!interns.length} onClick={() => exportBatch(batch, shown.length ? shown : interns, today).catch((e) => setErr(e.message))}>
+              ⬇ Excel (.xlsx)
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+          {[
+            ["Active", count(isActive), "text-green-700"],
+            ["Completed", count(isDone), "text-slate-700"],
+            ["Suspended", count((i) => i.status === "suspended"), "text-amber-700"],
+            ["Behind on reports", count(groups[4][2]), "text-red-600"],
+          ].map(([l, n, c]) => (
+            <div key={l} className="rounded-xl bg-slate-50 px-3 py-2">
+              <div className={`text-xl font-bold ${c}`}>{n}</div>
+              <div className="text-[11px] text-slate-500">{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <Alert>{err}</Alert>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 sm:pb-0">
+          {groups.map(([k, label, f]) => (
+            <button
+              key={k}
+              onClick={() => setFilter(k)}
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium border transition ${
+                filter === k ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+              }`}
+            >
+              {label}
+              <span className="ml-1.5 opacity-75">{count(f)}</span>
+            </button>
+          ))}
+        </div>
+        <input className={`${inputCls} sm:w-56 sm:ml-auto`} placeholder="Search this batch…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 divide-y divide-slate-100">
+        {!shown.length && <div className="p-5 text-sm text-slate-500">{interns.length ? "No one here matches." : "No interns in this batch yet. Approve interns into it from the Pending list."}</div>}
+        {shown.map((i) => (
+          <InternRow key={i.id} i={i} today={today} token={token} onOpen={onOpen} hideBatch />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BatchesCard({ batches, call, onCreated, onOpen }) {
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
   const create = async (e) => {
@@ -565,9 +726,18 @@ function BatchesCard({ batches, call, onCreated }) {
       <Alert>{err}</Alert>
       <ul className="text-sm divide-y divide-slate-100">
         {batches.map((b) => (
-          <li key={b.id} className="py-2 flex justify-between">
-            <span className="text-slate-800">{b.name}</span>
-            <span className="text-slate-400 text-xs">{b.intern_count} interns</span>
+          <li key={b.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(b.id)}
+              className="w-full py-2 -mx-2 px-2 rounded-lg flex items-center justify-between gap-2 text-left hover:bg-slate-50 group"
+              title={`Open ${b.name}`}
+            >
+              <span className="text-slate-800 group-hover:text-blue-700 truncate">{b.name}</span>
+              <span className="text-slate-400 text-xs shrink-0">
+                {b.intern_count} intern{b.intern_count === 1 ? "" : "s"} <span className="text-slate-300 group-hover:text-blue-600">›</span>
+              </span>
+            </button>
           </li>
         ))}
         {!batches.length && <li className="py-2 text-xs text-slate-400">No batches yet. Create one before approving interns.</li>}
@@ -577,7 +747,7 @@ function BatchesCard({ batches, call, onCreated }) {
   );
 }
 
-function InternDetail({ intern, today, batches, call, token, onBack, onUpdated, onBatchCreated, onMessage }) {
+function InternDetail({ intern, today, batches, call, token, onBack, backLabel = "All interns", onUpdated, onBatchCreated, onMessage }) {
   const [reports, setReports] = useState(null);
   const [msg, setMsg] = useState({});
   const [busy, setBusy] = useState(false);
@@ -701,7 +871,7 @@ function InternDetail({ intern, today, batches, call, token, onBack, onUpdated, 
   return (
     <div className="space-y-6">
       <button onClick={onBack} className="text-sm text-blue-600 hover:underline">
-        ← All interns
+        ← {backLabel}
       </button>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-w-0">
         <Card className="md:col-span-2 min-w-0">
