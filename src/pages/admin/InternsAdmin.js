@@ -71,11 +71,21 @@ function leadPhone(p) {
   return d.length > 10 && d.startsWith("91") ? d.slice(-10) : d;
 }
 
-function toLead(i) {
+/**
+ * One intern as a LeadFlow lead. Pending registrations are "New" enquiries;
+ * batch members (approved, or suspended after approval) are "Enrolled" in Internships.
+ * Payments aren't tracked in the portal, so enrollmentDetails carries no amounts.
+ */
+function toLead(i, batch) {
   const created = i.created_at || new Date().toISOString();
   const day = created.slice(0, 10);
+  const enrolled = !!batch && !!i.intern_code && (i.status === "approved" || i.status === "suspended");
+  const STATUS_TEXT = { approved: "approved", suspended: "suspended", rejected: "not approved", pending: "pending approval" };
   const notes = [
-    "Intern portal registration (pending approval).",
+    batch ? `Intern portal · batch ${batch.name} (${STATUS_TEXT[i.status] || i.status}).` : "Intern portal registration (pending approval).",
+    batch && i.intern_code && `Intern ID: ${i.intern_code}`,
+    batch && i.start_date && `Internship: ${fmtDate(i.start_date)} – ${fmtDate(i.end_date)}`,
+    batch && i.status === "approved" && `Daily reports submitted: ${i.report_count || 0}`,
     i.domain && `Programme: ${i.domain}`,
     `Duration: ${i.duration_label}`,
     i.preferred_start && `Preferred start: ${fmtDate(i.preferred_start)}`,
@@ -98,12 +108,15 @@ function toLead(i) {
     courseInterest: "Internships",
     courseInterests: ["Internships"],
     courseMode: "",
-    status: "New",
+    status: enrolled ? "Enrolled" : "New",
     enquiryDate: `${day}T00:00:00.000Z`,
     notes,
     followUps: [],
     visits: [],
-    enrolled: false,
+    enrolled,
+    ...(enrolled
+      ? { enrolledCourse: "Internships", enrollmentDetails: { course: "Internships", enrolledAt: `${i.start_date || day}T00:00:00.000Z` } }
+      : {}),
     week: isoWeek(day),
     tags: [],
     college: i.college || "",
@@ -113,6 +126,12 @@ function toLead(i) {
     updatedAt: i.updated_at || created,
   };
 }
+
+const saveLeadsJson = (leads, filename) =>
+  saveBlob(
+    new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), version: 1, count: leads.length, leads }, null, 2)], { type: "application/json" }),
+    filename
+  );
 
 function saveBlob(blob, filename) {
   const a = document.createElement("a");
@@ -127,9 +146,7 @@ function saveBlob(blob, filename) {
 async function exportPending(interns, format) {
   const name = `ivislabs-pending-interns-${todayIST()}`;
   if (format === "json") {
-    const leads = interns.filter((i) => i.status === "pending").map(toLead);
-    const file = { exportedAt: new Date().toISOString(), version: 1, count: leads.length, leads };
-    saveBlob(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), `${name}.json`);
+    saveLeadsJson(interns.filter((i) => i.status === "pending").map((i) => toLead(i)), `${name}.json`);
     return;
   }
   const rows = pendingRows(interns);
@@ -591,6 +608,12 @@ const BATCH_COLS = [
   ["expected", "Reports due so far"],
 ];
 
+const batchFileName = (batch, today) => `ivislabs-batch-${batch.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "").toLowerCase()}-${today}`;
+
+function exportBatchJson(batch, members, today) {
+  saveLeadsJson(members.map((i) => toLead(i, batch)), `${batchFileName(batch, today)}.json`);
+}
+
 async function exportBatch(batch, members, today) {
   const XLSX = await import("xlsx");
   const rows = members.map((i) => {
@@ -609,8 +632,7 @@ async function exportBatch(batch, members, today) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, batch.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Batch");
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-  const safe = batch.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
-  saveBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `ivislabs-batch-${safe}-${today}.xlsx`);
+  saveBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${batchFileName(batch, today)}.xlsx`);
 }
 
 /** Everyone who has been placed in one batch. */
@@ -658,6 +680,9 @@ function BatchPage({ batch, interns, today, token, onBack, onOpen, onMessage }) 
             </Button>
             <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!interns.length} onClick={() => exportBatch(batch, shown.length ? shown : interns, today).catch((e) => setErr(e.message))}>
               ⬇ Excel (.xlsx)
+            </Button>
+            <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!interns.length} onClick={() => exportBatchJson(batch, shown.length ? shown : interns, today)} title="LeadFlow backup format, same as the pending-interns JSON">
+              ⬇ JSON (LeadFlow)
             </Button>
           </div>
         </div>
