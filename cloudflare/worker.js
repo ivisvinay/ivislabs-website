@@ -186,7 +186,7 @@ export default {
 
       return new Response("Not found", { status: 404, headers: corsHeaders(request) });
     } catch (err) {
-      if (err instanceof HttpError) return json({ ok: false, error: err.message }, err.status, request);
+      if (err instanceof HttpError) return json({ ok: false, error: err.message, ...(err.extra || {}) }, err.status, request);
       console.error(err);
       return json({ ok: false, error: "Server error" }, 500, request);
     }

@@ -48,6 +48,7 @@ export async function api(path, { method = "GET", body, token } = {}) {
   if (!res.ok || j.ok === false) {
     const e = new Error(j.error || `Request failed (${res.status})`);
     e.status = res.status;
+    e.data = j;
     throw e;
   }
   return j;

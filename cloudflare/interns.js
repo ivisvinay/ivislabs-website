@@ -155,6 +155,35 @@ const INTERN_EDITABLE = [
   "emergency_name", "emergency_phone",
 ];
 const PHONE_RE = /^\+?[0-9][0-9 -]{8,17}[0-9]$/;
+// Fields a pending applicant may correct (everything except the login email).
+const PENDING_EDITABLE = PROFILE_FIELDS.map((f) => f[0]).filter((k) => k !== "email");
+
+// Phones are compared on their last 10 digits, so "+91 98765 43210" = "9876543210".
+const phoneKey = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+const PHONE_KEY_SQL = "substr(replace(replace(replace(phone, ' ', ''), '-', ''), '+', ''), -10)";
+const maskEmail = (e) => {
+  const [u, d] = String(e).split("@");
+  return `${u.slice(0, Math.min(2, u.length))}${"*".repeat(Math.min(5, Math.max(3, u.length - 2)))}@${d}`;
+};
+
+/** Throws 409 (code "already_registered") if the email or phone belongs to another intern. */
+async function assertNotRegistered(env, { email, phone }, exceptId = 0) {
+  if (email) {
+    const hit = await env.DB.prepare("SELECT id FROM interns WHERE email = ? AND id != ?").bind(email, exceptId).first();
+    if (hit)
+      throw new HttpError(409, "This email is already registered. Sign in to view or edit your details.", {
+        code: "already_registered", field: "email", email,
+      });
+  }
+  const key = phoneKey(phone);
+  if (key.length === 10) {
+    const hit = await env.DB.prepare(`SELECT id, email FROM interns WHERE ${PHONE_KEY_SQL} = ? AND id != ? LIMIT 1`).bind(key, exceptId).first();
+    if (hit)
+      throw new HttpError(409, `This phone number is already registered (with ${maskEmail(hit.email)}). Sign in with that email to view or edit your details.`, {
+        code: "already_registered", field: "phone", email_hint: maskEmail(hit.email),
+      });
+  }
+}
 
 function cleanProfile(body, keys, requireAll) {
   const out = {};
@@ -550,6 +579,7 @@ route("POST", "/api/interns/register", async ({ request, env }) => {
   const password = String(body.password || "");
   if (password.length < 8) throw new HttpError(400, "Password must be at least 8 characters");
   if (!body.consent) throw new HttpError(400, "Please accept the declaration");
+  await assertNotRegistered(env, profile);
   const { hash, salt } = await hashPassword(password);
   const cols = Object.keys(profile);
   try {
@@ -560,7 +590,10 @@ route("POST", "/api/interns/register", async ({ request, env }) => {
       .bind(...cols.map((c) => profile[c]), hash, salt, nowISO())
       .run();
   } catch (e) {
-    if (/UNIQUE/i.test(String(e.message))) throw new HttpError(409, "An account with this email already exists");
+    if (/UNIQUE/i.test(String(e.message)))
+      throw new HttpError(409, "This email is already registered. Sign in to view or edit your details.", {
+        code: "already_registered", field: "email", email: profile.email,
+      });
     throw e;
   }
   return json({ ok: true }, 201, request);
@@ -612,10 +645,15 @@ route("GET", "/api/interns/me", async ({ request, env }) => {
 route("PUT", "/api/interns/me", async ({ request, env }) => {
   const row = await requireIntern(request, env, { approved: false });
   const body = await readJson(request);
-  const patch = cleanProfile(body, INTERN_EDITABLE.filter((k) => k in body), false);
-  for (const k of ["phone", "emergency_name", "emergency_phone"]) {
-    if (k in patch && !patch[k]) throw new HttpError(400, `${k.replace(/_/g, " ")} is required`);
+  // Pending applicants can correct their whole registration; once approved only contact details.
+  const pending = row.status === "pending";
+  const editable = pending ? PENDING_EDITABLE : INTERN_EDITABLE;
+  const patch = cleanProfile(body, editable.filter((k) => k in body), false);
+  for (const [k, required] of PROFILE_FIELDS) {
+    if ((required || ["phone", "emergency_name", "emergency_phone"].includes(k)) && k in patch && !patch[k])
+      throw new HttpError(400, `${k.replace(/_/g, " ")} is required`);
   }
+  if (patch.phone && phoneKey(patch.phone) !== phoneKey(row.phone)) await assertNotRegistered(env, { phone: patch.phone }, row.id);
   const cols = Object.keys(patch);
   if (cols.length) {
     await env.DB.prepare(`UPDATE interns SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`)

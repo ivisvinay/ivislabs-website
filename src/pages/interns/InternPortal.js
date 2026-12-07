@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { api, internToken } from "../../services/internApi";
-import { Login, Register } from "./AuthPages";
+import { Login, Register, EditRegistration } from "./AuthPages";
 import Dashboard from "./Dashboard";
 import { Button, StatusBadge } from "./ui";
 import { fmtDate } from "../../utils/internDates";
@@ -90,7 +90,7 @@ export default function InternPortal() {
     );
   }
 
-  if (me.intern.status !== "approved") return <StatusPage me={me} onLogout={logout} onRefresh={refresh} />;
+  if (me.intern.status !== "approved") return <StatusPage me={me} token={token} onLogout={logout} onRefresh={refresh} />;
 
   return (
     <Routes>
@@ -105,8 +105,25 @@ export default function InternPortal() {
   );
 }
 
-function StatusPage({ me, onLogout, onRefresh }) {
+function StatusPage({ me, token, onLogout, onRefresh }) {
   const i = me.intern;
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (editing && i.status === "pending") {
+    return (
+      <EditRegistration
+        intern={i}
+        token={token}
+        onCancel={() => setEditing(false)}
+        onSaved={async () => {
+          await onRefresh();
+          setEditing(false);
+          setSaved(true);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
+  }
   const copy = {
     pending: {
       title: "Registration received",
@@ -158,7 +175,18 @@ function StatusPage({ me, onLogout, onRefresh }) {
             <dd className="font-medium">{fmtDate(i.created_at.slice(0, 10))}</dd>
           </div>
         </dl>
-        <div className="mt-8 flex gap-3">
+        {saved && <div className="mt-4 text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">Your details were saved.</div>}
+        <div className="mt-8 flex flex-wrap gap-3">
+          {i.status === "pending" && (
+            <Button
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+              }}
+            >
+              ✎ Edit my details
+            </Button>
+          )}
           <Button variant="light" onClick={onRefresh}>
             Check status
           </Button>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { authImageUrl, internVerifyUrl } from "../../services/internApi";
-import { renderIdCard, downloadIdCardPdf, downloadCanvasPng, downloadIdCardsSheetPdf } from "../../utils/internIdCard";
+import { renderIdCard, downloadIdCardPdf, downloadCanvasPng, downloadIdCardsSheetPdf, downloadCardFrontsZip } from "../../utils/internIdCard";
 import { fmtDate } from "../../utils/internDates";
 import { Alert, Avatar, Button, Card, inputCls } from "../interns/ui";
 
@@ -41,7 +41,8 @@ export default function AdminIdCards({ interns, batches, token, onOpenIntern, on
   const ready = list.filter(hasCard);
   const noPhoto = list.filter((i) => !hasCard(i));
 
-  const downloadAll = async () => {
+  // kind: "sheet" (fronts + backs, for double-sided printing), "fronts" (fronts-only PDF), "zip" (front PNGs)
+  const downloadAll = async (kind) => {
     setErr("");
     try {
       const all = [];
@@ -49,11 +50,21 @@ export default function AdminIdCards({ interns, batches, token, onOpenIntern, on
         setBusy(`Preparing ${n + 1} / ${ready.length}…`);
         all.push(await cardFor(ready[n], token));
       }
-      setBusy("Building PDF…");
       const b = batches.find((x) => String(x.id) === batchId);
-      downloadIdCardsSheetPdf(all, `IVIS_ID_cards_${b ? b.name.replace(/[^\w-]+/g, "_") : "all"}.pdf`);
+      const tag = b ? b.name.replace(/[^\w-]+/g, "_") : "all";
+      if (kind === "zip") {
+        setBusy("Building ZIP…");
+        await downloadCardFrontsZip(
+          all.map((c, n) => ({ name: `${ready[n].intern_code}_${ready[n].full_name}_front`, canvas: c.front })),
+          `IVIS_ID_card_fronts_${tag}.zip`
+        );
+      } else {
+        setBusy("Building PDF…");
+        const fronts = kind === "fronts";
+        downloadIdCardsSheetPdf(all, `IVIS_ID_card${fronts ? "_fronts" : "s"}_${tag}.pdf`, { frontsOnly: fronts });
+      }
     } catch (e) {
-      setErr(e.message || "Could not build the PDF");
+      setErr(e.message || "Could not build the download");
     } finally {
       setBusy("");
     }
@@ -78,9 +89,17 @@ export default function AdminIdCards({ interns, batches, token, onOpenIntern, on
             <div className="text-xs text-slate-500 mb-1">Search</div>
             <input className={inputCls} placeholder="Name, intern ID or college" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <Button onClick={downloadAll} disabled={!!busy || !ready.length} title="A4 sheets, 9 cards per page, fronts then backs (for double-sided printing)">
-            {busy || `⬇ Print sheet PDF (${ready.length})`}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => downloadAll("sheet")} disabled={!!busy || !ready.length} title="A4 sheets, 9 cards per page, fronts then backs (for double-sided printing)">
+              {busy || `⬇ Print sheet PDF (${ready.length})`}
+            </Button>
+            <Button variant="light" onClick={() => downloadAll("fronts")} disabled={!!busy || !ready.length} title="A4 sheets, 9 card fronts per page, no backs">
+              ⬇ Fronts only PDF
+            </Button>
+            <Button variant="light" onClick={() => downloadAll("zip")} disabled={!!busy || !ready.length} title="Each card's front as a separate PNG image, in one ZIP">
+              ⬇ Fronts as images (.zip)
+            </Button>
+          </div>
         </div>
       </Card>
       {err && <Alert>{err}</Alert>}

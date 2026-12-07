@@ -267,8 +267,9 @@ export function downloadIdCardPdf({ front, back }, filename) {
  * Many cards in one PDF for printing: A4 portrait sheets, cards at actual
  * CR80 size in a 3×3 grid; each fronts page is followed by its backs page,
  * mirrored left↔right so double-sided printing lines up.
+ * With { frontsOnly: true } only the front pages are included.
  */
-export function downloadIdCardsSheetPdf(cardsList, filename) {
+export function downloadIdCardsSheetPdf(cardsList, filename, { frontsOnly = false } = {}) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const COLS = 3;
   const ROWS = 3;
@@ -291,10 +292,35 @@ export function downloadIdCardsSheetPdf(cardsList, filename) {
     const chunk = cardsList.slice(p, p + perPage);
     if (p > 0) doc.addPage("a4", "portrait");
     chunk.forEach((cards, i) => place(cards.front, i, false));
+    if (frontsOnly) continue;
     doc.addPage("a4", "portrait");
     chunk.forEach((cards, i) => place(cards.back, i, true));
   }
   doc.save(filename);
+}
+
+const canvasBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not export a card image"))), "image/png"));
+
+/** Front side of many cards as PNGs in one .zip; `items` = [{ name, canvas }]. */
+export async function downloadCardFrontsZip(items, filename) {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  const used = new Set();
+  for (const { name, canvas } of items) {
+    const base = name.replace(/[\\/:*?"<>|]+/g, "_");
+    let n = base;
+    for (let k = 2; used.has(n); k++) n = `${base}_${k}`;
+    used.add(n);
+    zip.file(`${n}.png`, await canvasBlob(canvas));
+  }
+  const blob = await zip.generateAsync({ type: "blob" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
 export function downloadCanvasPng(canvas, filename) {

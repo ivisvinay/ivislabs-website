@@ -34,9 +34,11 @@ export function json(data, status, request) {
 }
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  /** `extra`: additional JSON fields for the error response (e.g. { code }). */
+  constructor(status, message, extra) {
     super(message);
     this.status = status;
+    this.extra = extra || null;
   }
 }
 
