@@ -8,7 +8,7 @@ import { Alert, Avatar, Button, Card, inputCls } from "../interns/ui";
 const cardCache = new Map();
 
 function cardFor(intern, token) {
-  const key = `${intern.id}|${intern.photo_updated_at}|${intern.batch_name}|${intern.start_date}|${intern.end_date}`;
+  const key = `${intern.id}|${intern.photo_updated_at}|${intern.updated_at}|${intern.batch_name}|${intern.start_date}|${intern.end_date}`;
   if (!cardCache.has(key)) {
     const p = (async () => {
       const photoUrl = await authImageUrl(`/api/admin/interns/${intern.id}/photo`, token, intern.photo_updated_at);

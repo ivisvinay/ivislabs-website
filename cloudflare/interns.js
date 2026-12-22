@@ -150,7 +150,11 @@ const PROFILE_FIELDS = [
   ["duration", true, 4],
   ["preferred_start", true, 10],
 ];
+// After approval: personal, academic and contact details. The sign-in email and the
+// internship itself (duration, dates, programme, batch) stay with the admins.
 const INTERN_EDITABLE = [
+  "full_name", "dob", "gender",
+  "college", "university", "degree", "specialization", "specialization_other", "year_of_study", "graduation_year",
   "phone", "whatsapp", "city", "state", "address", "skills", "linkedin", "github",
   "emergency_name", "emergency_phone",
 ];
@@ -645,7 +649,7 @@ route("GET", "/api/interns/me", async ({ request, env }) => {
 route("PUT", "/api/interns/me", async ({ request, env }) => {
   const row = await requireIntern(request, env, { approved: false });
   const body = await readJson(request);
-  // Pending applicants can correct their whole registration; once approved only contact details.
+  // Pending applicants can correct their whole registration; once approved, everything but the internship and email.
   const pending = row.status === "pending";
   const editable = pending ? PENDING_EDITABLE : INTERN_EDITABLE;
   const patch = cleanProfile(body, editable.filter((k) => k in body), false);

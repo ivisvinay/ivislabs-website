@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, authImageUrl, forgetImage, internVerifyUrl } from "../../services/internApi";
 import { renderIdCard, downloadIdCardPdf, downloadCanvasPng, preparePhoto } from "../../utils/internIdCard";
-import { specLabel } from "../../config/internOptions";
+import { specLabel, DEGREES, SPECIALIZATIONS, YEARS_OF_STUDY, GENDERS } from "../../config/internOptions";
 import { fmtDate } from "../../utils/internDates";
-import { Alert, Button, Card, Field, inputCls } from "./ui";
+import { Alert, Button, Card, Field, Select, inputCls } from "./ui";
 
 export default function ProfilePanel({ me, token, onRefresh, onTokenChange }) {
   const intern = me.intern;
@@ -11,7 +11,7 @@ export default function ProfilePanel({ me, token, onRefresh, onTokenChange }) {
     <div className="grid lg:grid-cols-5 gap-6">
       <div className="lg:col-span-3 space-y-6">
         <IdCardSection intern={intern} batchName={me.batch && me.batch.name} token={token} onRefresh={onRefresh} />
-        <DetailsSection intern={intern} batchName={me.batch && me.batch.name} />
+        <DetailsSection intern={intern} batchName={me.batch && me.batch.name} token={token} onRefresh={onRefresh} />
       </div>
       <div className="lg:col-span-2 space-y-6">
         <ContactSection intern={intern} token={token} onRefresh={onRefresh} />
@@ -141,13 +141,19 @@ function IdCardSection({ intern, batchName, token, onRefresh }) {
   );
 }
 
-function DetailsSection({ intern, batchName }) {
+const DETAIL_KEYS = ["full_name", "dob", "gender", "college", "university", "degree", "specialization", "specialization_other", "year_of_study", "graduation_year"];
+
+function DetailsSection({ intern, batchName, token, onRefresh }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const rows = [
+    ["Name", intern.full_name],
     ["Intern ID", intern.intern_code],
     ["Batch", batchName],
     ["Internship", `${fmtDate(intern.start_date)} – ${fmtDate(intern.end_date)} (${intern.duration_label})`],
     ["Email", intern.email],
     ["Date of birth", fmtDate(intern.dob)],
+    ["Gender", intern.gender],
     ["College", intern.college],
     ["University", intern.university],
     ["Degree", intern.degree],
@@ -157,17 +163,105 @@ function DetailsSection({ intern, batchName }) {
     ["Area of interest", intern.domain],
   ].filter(([, v]) => v);
   return (
-    <Card title="My details">
-      <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-xs text-slate-400">{k}</dt>
-            <dd className="font-medium text-slate-800 break-words">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-xs text-slate-400 mt-4">To correct academic or internship details, contact the IVIS LABS team.</p>
+    <Card
+      title="My details"
+      actions={
+        !editing && (
+          <Button
+            variant="light"
+            onClick={() => {
+              setSaved(false);
+              setEditing(true);
+            }}
+          >
+            ✎ Edit
+          </Button>
+        )
+      }
+    >
+      {editing ? (
+        <DetailsForm
+          intern={intern}
+          token={token}
+          onCancel={() => setEditing(false)}
+          onSaved={async () => {
+            await onRefresh();
+            setEditing(false);
+            setSaved(true);
+          }}
+        />
+      ) : (
+        <>
+          <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-xs text-slate-400">{k}</dt>
+                <dd className="font-medium text-slate-800 break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {saved && <div className="mt-4"><Alert kind="success">Your details were saved. Your ID card shows the new details.</Alert></div>}
+          <p className="text-xs text-slate-400 mt-4">
+            Your email, intern ID, batch and internship dates are managed by the IVIS LABS team. Contact them to change these.
+          </p>
+        </>
+      )}
     </Card>
+  );
+}
+
+function DetailsForm({ intern, token, onCancel, onSaved }) {
+  const [f, setF] = useState(() => Object.fromEntries(DETAIL_KEYS.map((k) => [k, intern[k] == null ? "" : String(intern[k])])));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k) => (v) => setF((s) => ({ ...s, [k]: v && v.target ? v.target.value : v }));
+  const text = (k, props = {}) => <input className={inputCls} value={f[k]} onChange={set(k)} {...props} />;
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    setBusy(true);
+    try {
+      await api("/api/interns/me", { method: "PUT", body: f, token });
+      await onSaved();
+    } catch (e2) {
+      setErr(e2.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Full name (as on college ID)" required className="sm:col-span-2">{text("full_name", { required: true, maxLength: 120 })}</Field>
+        <Field label="Date of birth" required>{text("dob", { type: "date", required: true })}</Field>
+        <Field label="Gender">
+          <Select value={f.gender} onChange={set("gender")} options={GENDERS} />
+        </Field>
+        <Field label="College name" required className="sm:col-span-2">{text("college", { required: true, maxLength: 200 })}</Field>
+        <Field label="University">{text("university", { maxLength: 200 })}</Field>
+        <Field label="Degree" required>
+          <Select value={f.degree} onChange={set("degree")} options={DEGREES} required />
+        </Field>
+        <Field label="Specialization" required>
+          <Select value={f.specialization} onChange={set("specialization")} options={SPECIALIZATIONS} required />
+        </Field>
+        {f.specialization === "Others" ? (
+          <Field label="Specify specialization" required>{text("specialization_other", { required: true, maxLength: 120 })}</Field>
+        ) : (
+          <div className="hidden sm:block" />
+        )}
+        <Field label="Current year of study" required>
+          <Select value={f.year_of_study} onChange={set("year_of_study")} options={YEARS_OF_STUDY} required />
+        </Field>
+        <Field label="Year of graduation">{text("graduation_year", { inputMode: "numeric", pattern: "\\d{4}", placeholder: "2027" })}</Field>
+      </div>
+      <Alert>{err}</Alert>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy}>{busy ? "Saving…" : "Save details"}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }
 
