@@ -44,15 +44,15 @@ export function Openings({ session }) {
       <div className="bg-gradient-to-br from-[#0b1f3a] to-[#0f3b5f] rounded-2xl p-6 sm:p-8 text-white">
         <h1 className="text-2xl sm:text-3xl font-bold">Start your career at IVIS LABS</h1>
         <p className="text-slate-200 mt-2 max-w-2xl text-sm sm:text-base">
-          Jobs and internships in AI, computer vision and product engineering for students and fresh graduates. Register once, apply to any
+          Jobs and internships with our Mysuru team, from AI and computer vision to marketing and operations. Register once, apply to any
           opening, and get an email at every step of the process.
         </p>
         {!session.token && (
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link to="/campus/register" className="bg-teal-500 hover:bg-teal-400 text-white font-semibold text-sm px-4 py-2 rounded-lg">
+            <Link to="/careers/register" className="bg-teal-500 hover:bg-teal-400 text-white font-semibold text-sm px-4 py-2 rounded-lg">
               Create your profile
             </Link>
-            <Link to="/campus/login" className="bg-white/10 hover:bg-white/20 text-white font-semibold text-sm px-4 py-2 rounded-lg">
+            <Link to="/careers/login" className="bg-white/10 hover:bg-white/20 text-white font-semibold text-sm px-4 py-2 rounded-lg">
               Sign in
             </Link>
           </div>
@@ -89,7 +89,7 @@ export function Openings({ session }) {
         {shown.map((j) => (
           <Link
             key={j.id}
-            to={`/campus/jobs/${j.code}`}
+            to={`/careers/jobs/${j.code}`}
             className="block bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-blue-200 transition p-5"
           >
             <div className="flex items-center gap-2 flex-wrap">
@@ -140,7 +140,7 @@ export function JobDetail({ session }) {
     return (
       <div className="space-y-4">
         <Alert>{error}</Alert>
-        <Link to="/campus" className="text-sm text-blue-600 hover:underline">
+        <Link to="/careers" className="text-sm text-blue-600 hover:underline">
           ← All openings
         </Link>
       </div>
@@ -162,7 +162,7 @@ export function JobDetail({ session }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/campus" className="text-sm text-blue-600 hover:underline">
+      <Link to="/careers" className="text-sm text-blue-600 hover:underline">
         ← All openings
       </Link>
       <div className="grid lg:grid-cols-3 gap-5 items-start">
@@ -219,10 +219,10 @@ function ApplyPanel({ job, session }) {
       <>
         <h2 className="font-semibold text-slate-900">Apply for this {job.type === "internship" ? "internship" : "job"}</h2>
         <p className="text-sm text-slate-600">Sign in or create your free profile to apply. It takes two minutes, and we email you at every step.</p>
-        <Button className="w-full" onClick={() => navigate("/campus/login", { state: { from: `/campus/jobs/${job.code}` } })}>
+        <Button className="w-full" onClick={() => navigate("/careers/login", { state: { from: `/careers/jobs/${job.code}` } })}>
           Sign in to apply
         </Button>
-        <Button variant="light" className="w-full" onClick={() => navigate("/campus/register", { state: { from: `/campus/jobs/${job.code}` } })}>
+        <Button variant="light" className="w-full" onClick={() => navigate("/careers/register", { state: { from: `/careers/jobs/${job.code}` } })}>
           Create a profile
         </Button>
       </>
@@ -239,7 +239,7 @@ function ApplyPanel({ job, session }) {
           <span className="text-slate-500">{existing.code}</span>
         </div>
         <p className="text-sm text-slate-600">Applied on {fmtDate(existing.created_at)}. We'll email you when anything changes.</p>
-        <Link to="/campus/me" className="block text-center text-sm font-semibold text-blue-600 hover:underline">
+        <Link to="/careers/me" className="block text-center text-sm font-semibold text-blue-600 hover:underline">
           Track my application →
         </Link>
       </>
@@ -274,7 +274,7 @@ function ApplyPanel({ job, session }) {
     try {
       const r = await api(`/api/careers/jobs/${job.code}/apply`, { method: "POST", token, body: { cover_note: cover } });
       await refresh();
-      navigate("/campus/me", {
+      navigate("/careers/me", {
         state: { notice: `Application ${r.application.code} submitted for ${job.title}. A confirmation has been emailed to ${c.email}.` },
       });
     } catch (err) {
@@ -288,7 +288,7 @@ function ApplyPanel({ job, session }) {
       <h2 className="font-semibold text-slate-900">Apply for this {job.type === "internship" ? "internship" : "job"}</h2>
       {problem ? (
         <Alert kind="info">
-          {problem} If your details are wrong, <Link to="/campus/me" state={{ tab: "profile" }} className="underline font-semibold">update your profile</Link>.
+          {problem} If your details are wrong, <Link to="/careers/me" state={{ tab: "profile" }} className="underline font-semibold">update your profile</Link>.
         </Alert>
       ) : (
         <>

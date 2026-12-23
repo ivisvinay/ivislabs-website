@@ -4,6 +4,7 @@ import {
   Routes,
   Route,
   useLocation,
+  Navigate,
 } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import Navbar from "./components/Navbar";
@@ -21,7 +22,6 @@ import Products from "./pages/Products";
 import About from "./pages/About";
 import Blog from "./pages/Blog";
 import CaseStudies from "./pages/CaseStudies";
-import Careers from "./pages/Careers";
 
 // Admin console (and its PDF libraries) are only loaded when /admin is visited,
 // keeping the public bundle small.
@@ -38,13 +38,19 @@ const ScrollToTopOnNavigation = () => {
   return null;
 };
 
+// /campus/... was the portal's first address; send it to /careers/...
+const CampusRedirect = () => {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/campus/, "/careers") + search} replace />;
+};
+
 // Inner shell so we can read the current route and hide the public
 // chrome (navbar, footer, chat) on the standalone /admin console.
 const AppShell = () => {
   const { pathname } = useLocation();
   // The admin console and intern portal are standalone apps without the
   // public navbar/footer/chat widget.
-  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/interns") || pathname.startsWith("/campus");
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/interns") || pathname.startsWith("/careers") || pathname.startsWith("/campus");
 
   return (
     <div className="App min-h-screen bg-white">
@@ -68,7 +74,6 @@ const AppShell = () => {
           {/* {/<Route path="/blog/:id" element={<BlogPost />} />/} */}
           <Route path="/case-studies" element={<CaseStudies />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="/careers" element={<Careers />} />
           <Route
             path="/admin"
             element={
@@ -78,13 +83,15 @@ const AppShell = () => {
             }
           />
           <Route
-            path="/campus/*"
+            path="/careers/*"
             element={
               <Suspense fallback={<div style={{ padding: 40 }}>Loading…</div>}>
                 <CampusPortal />
               </Suspense>
             }
           />
+          {/* Old portal address: keep earlier links and emails working. */}
+          <Route path="/campus/*" element={<CampusRedirect />} />
           <Route
             path="/interns/*"
             element={

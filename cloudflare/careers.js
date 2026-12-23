@@ -337,7 +337,7 @@ function eligibilityProblem(job, c) {
 /* ------------------------------------------------------------------ */
 /* Email content                                                       */
 /* ------------------------------------------------------------------ */
-const portalLink = (site, path = "") => `${site}/campus${path}`;
+const portalLink = (site, path = "") => `${site}/careers${path}`;
 
 function jobTable(job, app) {
   return {
@@ -434,7 +434,7 @@ async function sendVerification(env, request, row) {
     preheader: "Confirm your email to activate your IVIS LABS careers account",
     greeting: `Dear ${row.full_name},`,
     blocks: [
-      "Thank you for registering on the IVIS LABS Campus Recruitment portal.",
+      "Thank you for registering on the IVIS LABS Careers portal.",
       "Please confirm your email address to activate your account. You can sign in and apply for openings once it is verified.",
       { button: "Verify my email", href: link },
       { small: `This link is valid for ${VERIFY_TTL_H} hours. If the button does not work, copy this address into your browser:\n${link}` },

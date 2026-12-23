@@ -152,7 +152,7 @@ Place your combined seal+signature image at `public/seal.png`
 
 ## Campus recruitment portal (`careers.js`, `mailer.js`)
 
-Site: `/campus` (candidates) and **Admin → Hiring** (openings, applications, candidates, email log).
+Site: `/careers` (candidates) and **Admin → Hiring** (openings, applications, candidates, email log).
 
 - Admins post JDs (job or internship). Each gets an opening ID like `JD-2026-001`.
 - Candidates register and must open the emailed verification link before they can sign in.

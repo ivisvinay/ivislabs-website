@@ -105,10 +105,10 @@ export function Login({ onLogin }) {
           {busy ? "Signing in…" : "Sign in"}
         </Button>
         <div className="flex justify-between text-sm">
-          <Link to="/campus/forgot" state={{ email }} className="text-blue-600 hover:underline">
+          <Link to="/careers/forgot" state={{ email }} className="text-blue-600 hover:underline">
             Forgot password?
           </Link>
-          <Link to="/campus/register" state={{ from: st.from }} className="text-blue-600 hover:underline">
+          <Link to="/careers/register" state={{ from: st.from }} className="text-blue-600 hover:underline">
             Create a profile
           </Link>
         </div>
@@ -189,7 +189,7 @@ export function Register() {
           </p>
           <p className="text-slate-500">Didn't get it? Check your Spam or Promotions folder, or send a new link.</p>
           <ResendVerification email={done} />
-          <Link to="/campus/login" state={{ email: done, from: location.state?.from }} className="block text-center text-blue-600 hover:underline">
+          <Link to="/careers/login" state={{ email: done, from: location.state?.from }} className="block text-center text-blue-600 hover:underline">
             I've verified, sign in →
           </Link>
         </div>
@@ -228,7 +228,7 @@ export function Register() {
             <div>{error.message}</div>
             <div className="flex flex-wrap gap-2">
               <Link
-                to="/campus/login"
+                to="/careers/login"
                 state={{ email: error.data.email || "" }}
                 className="inline-block bg-slate-900 text-white font-semibold px-4 py-2 rounded-lg"
               >
@@ -245,7 +245,7 @@ export function Register() {
         </Button>
         <p className="text-sm text-slate-500">
           Already registered?{" "}
-          <Link to="/campus/login" className="text-blue-600 hover:underline">
+          <Link to="/careers/login" className="text-blue-600 hover:underline">
             Sign in
           </Link>
         </p>
@@ -276,7 +276,7 @@ export function Verify() {
       <AuthCard title="Link not valid">
         <div className="space-y-4">
           <Alert>{state.error}</Alert>
-          <Link to="/campus/login" className="block text-center bg-blue-600 text-white font-semibold text-sm px-4 py-2 rounded-lg">
+          <Link to="/careers/login" className="block text-center bg-blue-600 text-white font-semibold text-sm px-4 py-2 rounded-lg">
             Go to sign in
           </Link>
         </div>
@@ -289,7 +289,7 @@ export function Verify() {
           Thank you. <strong>{state.email}</strong> is verified. Sign in to apply for openings.
         </Alert>
         <Link
-          to="/campus/login"
+          to="/careers/login"
           state={{ email: state.email }}
           className="block text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2 rounded-lg"
         >
@@ -326,7 +326,7 @@ export function Forgot() {
           <Alert kind="success">
             If <strong>{email}</strong> is registered, a reset link is on its way. It is valid for 2 hours.
           </Alert>
-          <Link to="/campus/login" state={{ email }} className="block text-center text-blue-600 hover:underline text-sm">
+          <Link to="/careers/login" state={{ email }} className="block text-center text-blue-600 hover:underline text-sm">
             Back to sign in
           </Link>
         </div>
@@ -360,7 +360,7 @@ export function Reset() {
     setBusy(true);
     try {
       const r = await api("/api/careers/reset", { method: "POST", body: { token: params.get("t") || "", password: pw } });
-      navigate("/campus/login", { replace: true, state: { email: r.email, notice: "Password changed. Sign in with your new password." } });
+      navigate("/careers/login", { replace: true, state: { email: r.email, notice: "Password changed. Sign in with your new password." } });
     } catch (err) {
       setError(err.message);
       setBusy(false);

@@ -44,7 +44,7 @@ export default function RecruitmentAdmin({ token, onAuthError }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-lg font-bold text-slate-900">Campus recruitment</h1>
+        <h1 className="text-lg font-bold text-slate-900">Recruitment</h1>
         <div className="flex gap-1 bg-white rounded-lg p-1 border border-slate-200 overflow-x-auto max-w-full">
           {[
             ["openings", "Openings"],
@@ -70,7 +70,7 @@ export default function RecruitmentAdmin({ token, onAuthError }) {
   );
 }
 
-const portalUrl = (code) => `${window.location.origin}/campus/jobs/${code}`;
+const portalUrl = (code) => `${window.location.origin}/careers/jobs/${code}`;
 
 /* ------------------------------------------------------------------ */
 /* Openings                                                            */
@@ -139,8 +139,8 @@ function OpeningsView({ call, onApplications }) {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-sm text-slate-500">
           Candidates see open positions at{" "}
-          <a href="/campus" target="_blank" rel="noreferrer" className="text-blue-600 underline">
-            {window.location.host}/campus
+          <a href="/careers" target="_blank" rel="noreferrer" className="text-blue-600 underline">
+            {window.location.host}/careers
           </a>
         </p>
         <Button onClick={() => setEditing({})}>+ Post a JD</Button>

@@ -60,7 +60,7 @@ function Applications({ session }) {
     return (
       <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center space-y-3">
         <div className="text-slate-500 text-sm">No applications yet.</div>
-        <Link to="/campus" className="inline-block bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+        <Link to="/careers" className="inline-block bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
           Browse openings
         </Link>
       </div>
@@ -153,7 +153,7 @@ function ApplicationCard({ app, session }) {
               {app.code} · {app.job_code}
             </span>
           </div>
-          <Link to={`/campus/jobs/${app.job_code}`} className="block font-semibold text-slate-900 text-lg mt-1 hover:text-blue-700">
+          <Link to={`/careers/jobs/${app.job_code}`} className="block font-semibold text-slate-900 text-lg mt-1 hover:text-blue-700">
             {app.job_title}
           </Link>
           <div className="text-xs text-slate-500">

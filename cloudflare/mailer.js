@@ -367,7 +367,7 @@ export function renderEmail({ title, preheader, greeting, blocks, footerNote }) 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">
 <tr><td style="background:${BRAND.navy};padding:18px 26px;color:#ffffff">
   <div style="font-size:18px;font-weight:700;letter-spacing:.5px">IVIS LABS</div>
-  <div style="font-size:12px;color:#99f6e4;margin-top:2px">Campus Recruitment</div>
+  <div style="font-size:12px;color:#99f6e4;margin-top:2px">Careers</div>
 </td></tr>
 <tr><td style="padding:26px 26px 8px;font-size:15px;line-height:1.55">
   <h1 style="font-size:19px;margin:0 0 16px;color:${BRAND.navy}">${esc(title)}</h1>
