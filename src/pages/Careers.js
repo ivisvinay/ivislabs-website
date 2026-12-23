@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { MapPin, Briefcase, Clock, DollarSign, Heart, GraduationCap, Users, Lightbulb, ChevronDown, ChevronUp } from 'lucide-react';
 import { jobOpenings, benefits, hiringProcess } from '../data/careersData';
 
@@ -61,6 +62,15 @@ const Careers = () => {
           <h2 className="text-4xl font-bold text-center mb-12 text-gray-900">
             Open Positions
           </h2>
+          <div className="max-w-4xl mx-auto mb-8 bg-gradient-to-r from-[#0b1f3a] to-[#0f3b5f] text-white rounded-xl p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex-1">
+              <div className="text-lg font-bold">Students & fresh graduates: campus recruitment is open</div>
+              <div className="text-sm text-white/80 mt-1">Create your profile, apply for jobs and internships, and track every step of your application online.</div>
+            </div>
+            <Link to="/campus" className="bg-teal-500 hover:bg-teal-400 text-white font-semibold px-5 py-2.5 rounded-lg text-center whitespace-nowrap">
+              View openings &amp; apply →
+            </Link>
+          </div>
           <div className="max-w-4xl mx-auto space-y-4">
             {jobOpenings.map((job) => (
               <div 

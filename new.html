@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Induction Control</title>
+  <style>
+    body {
+      font-family: -apple-system, system-ui, sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      gap: 16px;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; }
+    .btn {
+      width: 240px;
+      padding: 18px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      color: white;
+      transition: transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .power { background: #ef4444; }
+    .up    { background: #f59e0b; }
+    .down  { background: #3b82f6; }
+    #status { font-size: 0.9rem; color: #9ca3af; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>Induction PoC Control</h1>
+  <button class="btn power" onclick="press('power')">Power ON / OFF</button>
+  <button class="btn up" onclick="press('heatUp')">+ Heat Up</button>
+  <button class="btn down" onclick="press('heatDown')">− Heat Down</button>
+  <div id="status">Ready</div>
+
+  <script>
+    async function press(button) {
+      const status = document.getElementById('status');
+      status.textContent = `Sending ${button}...`;
+      try {
+        const res = await fetch(`/api/trigger/${button}`, { method: 'POST' });
+        const data = await res.json();
+        status.textContent = data.success
+          ? `Triggered ${button}!`
+          : `Error: ${data.msg || data.error}`;
+      } catch (e) {
+        status.textContent = 'Connection error';
+      }
+    }
+  </script>
+</body>
+</html>

@@ -58,7 +58,9 @@ if [[ "$CUR_TAG" != "$DO_MIGRATION_TAG" ]]; then
   echo "Applying Durable Object migration $DO_MIGRATION_TAG"
 fi
 
-META=$(ADMIN_USERS="$ADMIN_USERS" SESSION_SECRET="$SESSION_SECRET" node -e '
+META=$(ADMIN_USERS="$ADMIN_USERS" SESSION_SECRET="$SESSION_SECRET" \
+  SMTP_HOST="${SMTP_HOST:-}" SMTP_PORT="${SMTP_PORT:-}" SMTP_USER="${SMTP_USER:-}" SMTP_PASSWORD="${SMTP_PASSWORD:-}" \
+  FROM_EMAIL="${FROM_EMAIL:-}" FROM_NAME="${FROM_NAME:-}" HR_EMAIL="${HR_EMAIL:-}" SITE_URL="${SITE_URL:-}" node -e '
 const m = {
   main_module: "worker.js",
   compatibility_date: process.argv[1],
@@ -70,6 +72,10 @@ const m = {
     { type: "secret_text", name: "SESSION_SECRET", text: process.env.SESSION_SECRET },
   ],
 };
+// Recruitment email (optional): only bound when set in .secrets.env.
+for (const k of ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "FROM_EMAIL", "FROM_NAME", "HR_EMAIL", "SITE_URL"])
+  if (process.env[k]) m.bindings.push({ type: "plain_text", name: k, text: process.env[k] });
+if (process.env.SMTP_PASSWORD) m.bindings.push({ type: "secret_text", name: "SMTP_PASSWORD", text: process.env.SMTP_PASSWORD });
 JSON.parse(process.env.ADMIN_USERS); // fail early on bad JSON
 let s = JSON.stringify(m);
 console.log(s.slice(0, -1) + process.argv[4] + "}");
@@ -84,6 +90,8 @@ curl -sS --fail-with-body -X PUT "$API/workers/scripts/$SCRIPT_NAME" "${AUTH[@]}
   -F "interns.js=@$HERE/interns.js;type=application/javascript+module" \
   -F "chatHub.js=@$HERE/chatHub.js;type=application/javascript+module" \
   -F "payroll.js=@$HERE/payroll.js;type=application/javascript+module" \
+  -F "careers.js=@$HERE/careers.js;type=application/javascript+module" \
+  -F "mailer.js=@$HERE/mailer.js;type=application/javascript+module" \
   -o "$OUT" || { cat "$OUT" >&2; exit 1; }
 echo "Deployed."
 

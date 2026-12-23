@@ -8,6 +8,7 @@
  *   ADMIN_USERS    -> secret: JSON [{"username","password"}] for /api/admin/login
  *   SESSION_SECRET -> secret: HMAC key for admin + intern session tokens
  *   ADMIN_PASS     -> (legacy, optional) shared X-Admin-Key for document issuing
+ *   SMTP_*, FROM_* -> outgoing email for the recruitment portal (see mailer.js)
  *
  * Intern portal routes live in interns.js; this file keeps document issuing.
  *
@@ -30,6 +31,7 @@ import {
 } from "./lib.js";
 import { handleInterns } from "./interns.js";
 import { handlePayroll } from "./payroll.js";
+import { handleCareers } from "./careers.js";
 
 export { ChatHub } from "./chatHub.js";
 
@@ -81,6 +83,10 @@ export default {
     try {
       // ---- Intern portal, chat and admin login ----
       // ---- Payroll: employees & payslips (admin only) ----
+      // ---- Campus recruitment: openings, candidates, applications, email ----
+      const careers = await handleCareers(request, env, ctx, url, path);
+      if (careers) return careers;
+
       const payroll = await handlePayroll(request, env, ctx, url, path);
       if (payroll) return payroll;
 

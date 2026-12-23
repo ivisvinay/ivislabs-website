@@ -27,6 +27,7 @@ import Careers from "./pages/Careers";
 // keeping the public bundle small.
 const Admin = lazy(() => import("./pages/Admin"));
 const InternPortal = lazy(() => import("./pages/interns/InternPortal"));
+const CampusPortal = lazy(() => import("./pages/campus/CampusPortal"));
 
 // ✅ Auto-scroll helper component
 const ScrollToTopOnNavigation = () => {
@@ -43,7 +44,7 @@ const AppShell = () => {
   const { pathname } = useLocation();
   // The admin console and intern portal are standalone apps without the
   // public navbar/footer/chat widget.
-  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/interns");
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/interns") || pathname.startsWith("/campus");
 
   return (
     <div className="App min-h-screen bg-white">
@@ -73,6 +74,14 @@ const AppShell = () => {
             element={
               <Suspense fallback={<div style={{ padding: 40 }}>Loading…</div>}>
                 <Admin />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/campus/*"
+            element={
+              <Suspense fallback={<div style={{ padding: 40 }}>Loading…</div>}>
+                <CampusPortal />
               </Suspense>
             }
           />

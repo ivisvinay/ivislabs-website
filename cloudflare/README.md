@@ -149,3 +149,16 @@ Place your combined seal+signature image at `public/seal.png`
   in git history) — use new ones in `.secrets.env`.
 - Intern passwords are stored as PBKDF2-SHA256 hashes; photos and reports are only
   served to the intern, their batchmates (photo only) and admins.
+
+## Campus recruitment portal (`careers.js`, `mailer.js`)
+
+Site: `/campus` (candidates) and **Admin → Hiring** (openings, applications, candidates, email log).
+
+- Admins post JDs (job or internship). Each gets an opening ID like `JD-2026-001`.
+- Candidates register and must open the emailed verification link before they can sign in.
+- Applying requires a PDF resume. Each application gets an ID like `IVIS-APP-00001`.
+- Every step emails the candidate and appears on their dashboard: application received, each stage change (review, shortlisted, assessment or interview with date/time/venue, selected, not selected, on hold), messages from the team, and withdrawal. New applications and withdrawals also email `HR_EMAIL` (default `FROM_EMAIL`).
+- Mail goes through SMTP (Gmail on port 587 with STARTTLS) using Cloudflare TCP sockets. It is queued in the `email_log` table and sent after the response. Failures are retried up to 3 times; **Admin → Hiring → Emails** shows the log, previews each email, retries failures and sends a test email.
+
+Settings in `.secrets.env` (bound by `deploy.sh`): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (secret), `FROM_EMAIL`, `FROM_NAME`, optional `HR_EMAIL` and `SITE_URL`.
+Gmail sends at most about 500 emails a day from a normal account.

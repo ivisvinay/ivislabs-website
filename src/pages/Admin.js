@@ -4,6 +4,7 @@ import JSZip from "jszip";
 import { DOC_TYPES, generateDocument } from "../utils/certificatePdf";
 import InternsAdmin from "./admin/InternsAdmin";
 import PayrollAdmin from "./admin/PayrollAdmin";
+import RecruitmentAdmin from "./admin/RecruitmentAdmin";
 
 const API = process.env.REACT_APP_CERT_API || "";
 const SS_KEY = "ivis_admin_session";
@@ -508,6 +509,7 @@ const ICONS = {
   reports: ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8 15l2 2 4-4"],
   cards: ["M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M9 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M5.5 16a3.5 3.5 0 0 1 7 0", "M15 10h4", "M15 14h3"],
   payroll: ["M6 4h12", "M6 9h12", "M8 4h1.5a4.5 4.5 0 0 1 0 9H6l8 8"],
+  hiring: ["M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2", "M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z", "M2 12h20", "M12 11v2"],
   chat: ["M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z", "M8.5 12h.01", "M12 12h.01", "M15.5 12h.01"],
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
 };
@@ -516,6 +518,7 @@ const NAV = [
   ["list", "Interns", "Interns"],
   ["reports", "Daily reports", "Reports"],
   ["cards", "ID cards", "ID cards"],
+  ["hiring", "Hiring", "Hiring"],
   ["payroll", "Payroll", "Payroll"],
 ];
 
@@ -655,7 +658,7 @@ function Console({ username, token, onLogout }) {
           <div className="min-w-0">
             <div className="font-bold leading-tight truncate">IVIS LABS · Admin</div>
             <div className="text-xs text-slate-400 truncate">
-              <span className="hidden sm:inline">Documents, interns & payroll · </span>
+              <span className="hidden sm:inline">Documents, interns, hiring & payroll · </span>
               <span className="text-slate-300">{username}</span>
             </div>
           </div>
@@ -697,7 +700,7 @@ function Console({ username, token, onLogout }) {
 
       {/* Bottom navigation (phones & small tablets) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {NAV.map(([k, , short]) => (
             <button key={k} onClick={() => go(k)} className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${section === k ? "text-blue-600" : "text-slate-500"}`}>
               {section === k && <span className="absolute top-0 inset-x-6 h-0.5 rounded-full bg-blue-600" />}
@@ -716,12 +719,17 @@ function Console({ username, token, onLogout }) {
       </nav>
 
       {/* Intern sections stay mounted so message/pending badges keep updating. */}
+      {section === "hiring" && (
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-8">
+          <RecruitmentAdmin token={token} onAuthError={onLogout} />
+        </div>
+      )}
       {section === "payroll" && (
         <div className="max-w-6xl mx-auto px-4 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-8">
           <PayrollAdmin token={token} onAuthError={onLogout} />
         </div>
       )}
-      <div className={section === "docs" || section === "payroll" ? "hidden" : "max-w-6xl mx-auto px-4 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-8"}>
+      <div className={section === "docs" || section === "payroll" || section === "hiring" ? "hidden" : "max-w-6xl mx-auto px-4 sm:px-5 pt-4 sm:pt-6 pb-24 md:pb-8"}>
         <InternsAdmin token={token} onAuthError={onLogout} view={section} onView={setSectionState} navTick={navTick} onBadges={setBadges} />
       </div>
 
