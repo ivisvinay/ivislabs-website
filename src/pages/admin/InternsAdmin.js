@@ -38,13 +38,26 @@ const EXPORT_COLS = [
   ["registered_at", "Registered on"],
 ];
 
-function pendingRows(interns) {
-  return interns
-    .filter((i) => i.status === "pending")
-    .map((i) => {
-      const full = { ...i, specialization_full: specLabel(i), registered_at: i.created_at ? i.created_at.slice(0, 10) : "" };
-      return Object.fromEntries(EXPORT_COLS.map(([k]) => [k, full[k] == null ? "" : full[k]]));
-    });
+// Extra columns once someone has been reviewed (approved / rejected / suspended).
+const STATUS_COLS = [
+  ["status_label", "Status"],
+  ["intern_code", "Intern ID"],
+  ["batch_name", "Batch"],
+  ["start_date", "Internship start"],
+  ["end_date", "Internship end"],
+];
+const STATUS_LABEL = { pending: "Pending", approved: "Approved", rejected: "Rejected", suspended: "Suspended" };
+
+function exportRows(list, cols) {
+  return list.map((i) => {
+    const full = {
+      ...i,
+      specialization_full: specLabel(i),
+      registered_at: i.created_at ? i.created_at.slice(0, 10) : "",
+      status_label: STATUS_LABEL[i.status] || i.status,
+    };
+    return Object.fromEntries(cols.map(([k]) => [k, full[k] == null ? "" : full[k]]));
+  });
 }
 
 /* ---- LeadFlow CRM format (same shape as a LeadFlow backup: { exportedAt, version, count, leads }) ---- */
@@ -82,7 +95,9 @@ function toLead(i, batch) {
   const enrolled = !!batch && !!i.intern_code && (i.status === "approved" || i.status === "suspended");
   const STATUS_TEXT = { approved: "approved", suspended: "suspended", rejected: "not approved", pending: "pending approval" };
   const notes = [
-    batch ? `Intern portal · batch ${batch.name} (${STATUS_TEXT[i.status] || i.status}).` : "Intern portal registration (pending approval).",
+    batch
+      ? `Intern portal · batch ${batch.name} (${STATUS_TEXT[i.status] || i.status}).`
+      : `Intern portal registration (${STATUS_TEXT[i.status] || i.status}).`,
     batch && i.intern_code && `Intern ID: ${i.intern_code}`,
     batch && i.start_date && `Internship: ${fmtDate(i.start_date)} – ${fmtDate(i.end_date)}`,
     batch && i.status === "approved" && `Daily reports submitted: ${i.report_count || 0}`,
@@ -143,21 +158,28 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-async function exportPending(interns, format) {
-  const name = `ivislabs-pending-interns-${todayIST()}`;
+/**
+ * Download the interns currently listed (selected tab + search) as Excel or LeadFlow JSON.
+ * `tab` is the status filter key and only names the file / sheet.
+ */
+async function exportInterns(list, tab, format) {
+  const name = `ivislabs-${tab === "all" ? "all" : tab}-interns-${todayIST()}`;
   if (format === "json") {
-    saveLeadsJson(interns.filter((i) => i.status === "pending").map((i) => toLead(i)), `${name}.json`);
+    // Approved / suspended interns with a batch go to LeadFlow as Enrolled, like the batch export.
+    saveLeadsJson(list.map((i) => toLead(i, i.batch_name ? { name: i.batch_name } : undefined)), `${name}.json`);
     return;
   }
-  const rows = pendingRows(interns);
+  const cols = tab === "pending" ? EXPORT_COLS : [...STATUS_COLS, ...EXPORT_COLS];
+  const rows = exportRows(list, cols);
   const XLSX = await import("xlsx");
   const sheet = XLSX.utils.json_to_sheet(
-    rows.map((r) => Object.fromEntries(EXPORT_COLS.map(([k, label]) => [label, r[k]]))),
-    { header: EXPORT_COLS.map(([, label]) => label) }
+    rows.map((r) => Object.fromEntries(cols.map(([k, label]) => [label, r[k]]))),
+    { header: cols.map(([, label]) => label) }
   );
-  sheet["!cols"] = EXPORT_COLS.map(([k, label]) => ({ wch: Math.min(40, Math.max(label.length, ...rows.map((r) => String(r[k]).length)) + 2) }));
+  sheet["!cols"] = cols.map(([k, label]) => ({ wch: Math.min(40, Math.max(label.length, ...rows.map((r) => String(r[k]).length)) + 2) }));
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "Pending interns");
+  const tabLabel = (FILTERS.find((f) => f.key === tab) || {}).label || "Interns";
+  XLSX.utils.book_append_sheet(book, sheet, tab === "all" ? "All interns" : `${tabLabel} interns`);
   XLSX.writeFile(book, `${name}.xlsx`);
 }
 
@@ -409,12 +431,15 @@ export default function InternsAdmin({ token, onAuthError, view, onView, navTick
             {interns && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-slate-500">
-                  Download {counts.pending || 0} pending registration{counts.pending === 1 ? "" : "s"}:
+                  Download {shown.length} {filter === "all" ? "" : `${filter} `}
+                  {filter === "pending" ? "registration" : "intern"}
+                  {shown.length === 1 ? "" : "s"}
+                  {q ? " matching the search" : ""}:
                 </span>
-                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!counts.pending} onClick={() => exportPending(interns, "xlsx").catch((e) => setError(e.message))}>
+                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!shown.length} onClick={() => exportInterns(shown, filter, "xlsx").catch((e) => setError(e.message))}>
                   ⬇ Excel (.xlsx)
                 </Button>
-                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!counts.pending} onClick={() => exportPending(interns, "json")}>
+                <Button variant="light" className="px-3 py-1.5 text-xs" disabled={!shown.length} onClick={() => exportInterns(shown, filter, "json")}>
                   ⬇ JSON (LeadFlow)
                 </Button>
               </div>
